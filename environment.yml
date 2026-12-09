@@ -1,0 +1,23 @@
+# conda env create -f environment.yml && conda activate gammasbi && pip install -e .
+# Tout depuis conda-forge (y compris pytorch) : mélanger le torch de pip et les bibliothèques de
+# conda-forge charge deux libomp sur macOS (erreur « OMP: Error #15 »).
+name: gammasbi
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - matplotlib
+  - pyccl
+  - camb            # optionnel : P(k) exact (make_cosmo(..., transfer="boltzmann_camb"))
+  - healpy
+  - namaster
+  - pytorch
+  - scikit-learn
+  - jupyterlab
+  - pytest
+  - pip
+  - pip:
+      - glass
+      - sbi
