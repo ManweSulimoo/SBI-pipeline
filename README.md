@@ -1,46 +1,46 @@
-# gammasbi : rayons gamma × galaxies, inférés par simulation
+# gammasbi: gamma rays × galaxies, inferred by simulation
 
-Ce projet mesure la corrélation croisée entre le fond gamma non résolu vu par Fermi-LAT et la distribution des galaxies. Il en infère, par inférence par simulation (SBI), à la fois la cosmologie et la population de sources gamma.
+This project measures the cross-correlation between the unresolved gamma-ray background seen by Fermi-LAT and the distribution of galaxies. From it, it infers, by simulation-based inference (SBI), both the cosmology and the population of gamma-ray sources.
 
-Les six paramètres inférés, θ = (Ω_m, σ₈, log₁₀ M_min, α, b_g, A_fg) :
+The six inferred parameters, θ = (Ω_m, σ₈, log₁₀ M_min, α, b_g, A_fg):
 
-- **Ω_m, σ₈** : la cosmologie.
-- **M_min, α** : la population de sources gamma. Chaque halo de masse M > M_min émet L = (M / M_min)^α.
-- **b_g** : le biais des galaxies.
-- **A_fg** : l'amplitude de l'avant-plan galactique, un paramètre de nuisance.
+- **Ω_m, σ₈**: the cosmology.
+- **M_min, α**: the population of gamma-ray sources. Each halo of mass M > M_min emits L = (M / M_min)^α.
+- **b_g**: the galaxy bias.
+- **A_fg**: the amplitude of the galactic foreground, a nuisance parameter.
 
-Le code s'appuie entièrement sur des bibliothèques dédiées :
+The code relies entirely on dedicated libraries:
 
-- **CCL** : cosmologie, halos, spectres de Limber.
-- **GLASS** : champs lognormaux en couches.
-- **healpy** : sphère HEALPix.
-- **NaMaster** : spectres sur ciel masqué.
-- **sbi** : estimation neuronale du posterior.
+- **CCL**: cosmology, halos, Limber spectra.
+- **GLASS**: lognormal fields in shells.
+- **healpy**: HEALPix sphere.
+- **NaMaster**: spectra on the masked sky.
+- **sbi**: neural posterior estimation.
 
-## Arborescence
+## Layout
 
 ```
-gammasbi/              la bibliothèque
-  config.py            toutes les constantes (grilles, prior, instrument)
-  cosmo.py             cosmologie (CCL), unités h
-  halos.py             fonction de masse et biais des halos (CCL, Tinker 2008/2010)
-  theory.py            mu(theta) : noyau gamma, spectres de Limber, terme de Poisson
-  sky.py               le ciel simulé : couches GLASS, sources discrètes, galaxies
-  instrument.py        Fermi-LAT : bandes, PSF, exposition, avant-plan, photons
-  analysis.py          masques, cartes delta, bruit, spectres NaMaster, distribution des pixels
-  summaries.py         le simulateur complet theta -> résumés
-  models.py            le réseau de compression
-  inference.py         NPE (sbi), variantes, outils d'évaluation
+gammasbi/              the library
+  config.py            all the constants (grids, prior, instrument)
+  cosmo.py             cosmology (CCL), h units
+  halos.py             halo mass function and bias (CCL, Tinker 2008/2010)
+  theory.py            mu(theta): gamma kernel, Limber spectra, Poisson term
+  sky.py               the simulated sky: GLASS shells, discrete sources, galaxies
+  instrument.py        Fermi-LAT: bands, PSF, exposure, foreground, photons
+  analysis.py          masks, delta maps, noise, NaMaster spectra, pixel distribution
+  summaries.py         the full simulator theta -> summaries
+  models.py            the compression network
+  inference.py         NPE (sbi), variants, evaluation tools
 scripts/
-  generate.py          simulations en parallèle, par morceaux reprenables
-  train.py             entraînement des posteriors
+  generate.py          simulations in parallel, in resumable chunks
+  train.py             training of the posteriors
   evaluate.py          information, calibration, contours
-  latent.py            sondes du latent, mauvaise spécification
+  latent.py            probes of the latent space, misspecification
 notebooks/
-  01_simulateur.ipynb  une simulation pas à pas, et sa validation contre mu(theta)
-  02_sbi.ipynb         lecture des résultats de la SBI
+  01_simulator.ipynb   one simulation step by step, and its validation against mu(theta)
+  02_sbi.ipynb         reading the results of the SBI
 tests/
-  test_pipeline.py     tests de cohérence (pytest, ~20 s)
+  test_pipeline.py     consistency tests (pytest, ~20 s)
 ```
 
 ## Installation
@@ -52,9 +52,9 @@ pip install -e .
 pytest tests/
 ```
 
-Installez tout depuis conda-forge, PyTorch compris. Sur macOS, mélanger le `torch` de pip avec les bibliothèques de conda-forge charge deux copies de libomp (« OMP: Error #15 »). Au premier appel, `healpy.pixwin` télécharge un petit fichier : il faut donc être connecté.
+Install everything from conda-forge, PyTorch included. On macOS, mixing the pip `torch` with the conda-forge libraries loads two copies of libomp ("OMP: Error #15"). On its first call, `healpy.pixwin` downloads a small file: an internet connection is therefore needed.
 
-## Utilisation
+## Usage
 
 ```bash
 python scripts/generate.py --n 10000 --out data/train --workers 16
@@ -67,17 +67,17 @@ python scripts/evaluate.py
 python scripts/latent.py
 ```
 
-Ensuite, ouvrez `notebooks/02_sbi.ipynb`.
+Then open `notebooks/02_sbi.ipynb`.
 
-Coût mesuré sur 1 cœur dans l'environnement de développement :
+Cost measured on 1 core in the development environment:
 
-- environ 2 s de préparation par θ (CCL et GLASS) ;
-- environ 1,4 s pour le ciel, plus environ 1 s pour l'instrument et les spectres ;
-- au total, environ 5 s par simulation.
+- about 2 s of preparation per θ (CCL and GLASS);
+- about 1.4 s for the sky, plus about 1 s for the instrument and the spectra;
+- in total, about 5 s per simulation.
 
-Il faut compter de l'ordre de 10⁴ simulations, à répartir sur tous les cœurs. L'entraînement prend quelques minutes sur CPU.
+Of the order of 10⁴ simulations are needed, to be spread over all the cores. Training takes a few minutes on CPU.
 
-Pour une seule simulation :
+For a single simulation:
 
 ```python
 from gammasbi.summaries import Forward
@@ -85,90 +85,91 @@ from gammasbi.config import THETA_FID
 out = Forward()(THETA_FID, seed=0)        # out["cl"] (21, 16), out["pdf"] (4, 6), out["aux"] (3,)
 ```
 
-## La chaîne, et les choix qui comptent
+## The pipeline, and the choices that matter
 
-**1. Théorie (`theory.py`).** Le fond gamma est traité comme un traceur biaisé de la matière.
+**1. Theory (`theory.py`).** The gamma-ray background is treated as a biased tracer of matter.
 
-- Son noyau est dI/dz, l'intensité reçue par unité de redshift.
-- Son biais b_γ(z) est la moyenne de b(M) pondérée par le flux.
-- Le terme 2-halo est un spectre de Limber (`ccl.angular_cl`).
-- Le terme de Poisson des sources vaut ∫dV n F² / I², plat en ℓ.
+- Its kernel is dI/dz, the intensity received per unit redshift.
+- Its bias b_γ(z) is the mean of b(M) weighted by the flux.
+- The 2-halo term is a Limber spectrum (`ccl.angular_cl`).
+- The Poisson term of the sources is ∫dV n F² / I², flat in ℓ.
 
-P(k) est linéaire, d'Eisenstein & Hu ; les halos suivent Tinker 2008/2010.
+P(k) is linear, from Eisenstein & Hu; the halos follow Tinker 2008/2010.
 
-**2. Ciel (`sky.py`).** Le ciel utilise deux grilles en redshift.
+**2. Sky (`sky.py`).** The sky uses two redshift grids.
 
-- *Couches de matière* (~200 Mpc/h). Dans chacune, GLASS tire deux champs lognormaux corrélés, un pour les émetteurs gamma et un pour les galaxies, de spectres b² C_ℓ. Plus fines, ces couches deviendraient trop contrastées près de nous pour qu'un biais linéaire ait un sens. Un bord tombe exactement à la frontière des bins de galaxies.
-- *Sous-couches de flux* (10 % de la distance chacune). Le terme de Poisson est dominé par les sources proches, dont le flux varie vite avec la distance. Avec seulement 4 tranches, il serait sous-estimé d'un facteur ~2 ; les sous-couches le reproduisent à 1 %.
-- *Un champ par traceur*, plutôt que 1 + b δ tronqué à 0. La troncature est fréquente pour les halos massifs (b ≈ 3 à 6) et fausse leur agrégation de 5 à 15 %.
-- *Sources discrètes.* Les halos rares, qui portent le terme de Poisson, sont tirés exactement par un processus de Poisson. Les halos abondants et faibles sont tirés dans leur limite gaussienne, avec la même moyenne et la même variance.
+- *Matter shells* (~200 Mpc/h). In each one, GLASS draws two correlated lognormal fields, one for the gamma-ray emitters and one for the galaxies, with spectra b² C_ℓ. Thinner, these shells would become too contrasted near us for a linear bias to make sense. One edge falls exactly on the boundary between the galaxy bins.
+- *Flux sub-shells* (10 % of the distance each). The Poisson term is dominated by the nearby sources, whose flux varies quickly with distance. With only 4 slices, it would be underestimated by a factor of ~2; the sub-shells reproduce it to 1 %.
+- *One field per tracer*, rather than 1 + b δ truncated at 0. The truncation is frequent for massive halos (b ≈ 3 to 6) and distorts their clustering by 5 to 15 %.
+- *Discrete sources.* The rare halos, which carry the Poisson term, are drawn exactly by a Poisson process. The abundant and faint halos are drawn in their Gaussian limit, with the same mean and the same variance.
 
 **3. Instrument (`instrument.py`).**
 
-- 4 bandes d'énergie de 1 à 100 GeV ; les photons suivent un spectre E^-2.3.
-- PSF dépendant de l'énergie : θ₆₈ ≈ 0,8° à 1 GeV, 0,1° au-delà de 30 GeV.
-- Exposition anisotrope.
-- Avant-plan galactique : un gabarit connu, multiplié par une partie aléatoire en ℓ⁻³.
-- Les 1500 sources les plus brillantes sont « détectées » (l'équivalent de 4FGL), puis masquées.
+- 4 energy bands from 1 to 100 GeV; the photons follow an E^-2.3 spectrum.
+- Energy-dependent PSF: θ₆₈ ≈ 0.8° at 1 GeV, 0.1° above 30 GeV.
+- Anisotropic exposure.
+- Galactic foreground: a known template, multiplied by a random part in ℓ⁻³.
+- The 1500 brightest sources are "detected" (the equivalent of 4FGL), then masked.
 
-**4. Analyse (`analysis.py`).**
+**4. Analysis (`analysis.py`).**
 
-- Masque |b| > 30° pour toutes les cartes. Les cartes gamma ont en plus un trou de 1,5° autour de chaque source résolue ; les cartes de galaxies n'en ont pas.
-- Pourquoi deux masques : les sources résolues sont dans des régions surdenses. Masquer ces régions dans les cartes de galaxies baisserait leur agrégation de 3 à 11 %.
-- Les cartes δ sont normalisées par leur moyenne dans le masque.
-- Le gabarit d'avant-plan est ajusté puis soustrait.
-- Le bruit de photons et de galaxies est estimé sur les comptages, puis retiré des auto-spectres.
-- On obtient ainsi 21 spectres NaMaster par simulation, plus la distribution des pixels gamma.
+- Mask |b| > 30° for all the maps. The gamma-ray maps also have a 1.5° hole around each resolved source; the galaxy maps do not.
+- Why two masks: the resolved sources are in overdense regions. Masking these regions in the galaxy maps would lower their clustering by 3 to 11 %.
+- The δ maps are normalised by their mean inside the mask.
+- The foreground template is fitted, then subtracted.
+- The photon and galaxy noise is estimated from the counts, then removed from the auto-spectra.
+- This gives 21 NaMaster spectra per simulation, plus the distribution of the gamma-ray pixels.
 
-**5. Inférence (`inference.py`).** Un MLP compresse les résumés en 16 nombres, puis un Neural Spline Flow modélise p(θ | ces 16 nombres). Les deux sont entraînés ensemble (NPE / VMIM). Quatre variantes, avec le même réseau, isolent deux apports : celui des galaxies (`joint` − `fermi`) et celui de l'information au-delà des C_ℓ (`_pdf` − sans).
+**5. Inference (`inference.py`).** An MLP compresses the summaries into 16 numbers, then a Neural Spline Flow models p(θ | these 16 numbers). Both are trained together (NPE / VMIM). Four variants, with the same network, isolate two contributions: that of the galaxies (`joint` − `fermi`) and that of the information beyond the C_ℓ (`_pdf` − without).
 
-**6. Évaluation (`scripts/`).**
+**6. Evaluation (`scripts/`).**
 
-- Borne de l'information mutuelle et gains appariés entre variantes.
-- Contraction, couverture, rangs (comme en SBC), TARP.
-- Sondes linéaires du latent.
-- Détection de mauvaise spécification par distance de Mahalanobis, sur deux variantes hors modèle : des lobes d'avant-plan (« bubble ») et des sources oubliées par le masque (« bright_ps »).
+- Bound on the mutual information, and paired gains between variants.
+- Contraction, coverage, ranks (as in SBC), TARP.
+- Linear probes of the latent space.
+- Misspecification detection by Mahalanobis distance, on two out-of-model variants: foreground lobes ("bubble") and sources missed by the mask ("bright_ps").
 
-## Ce qui a été vérifié
+## What has been checked
 
-Les tests (`pytest tests/`) vérifient quatre choses :
+The tests (`pytest tests/`) check five things:
 
-- les bandes et la PSF sont bien normalisées ;
-- les 21 spectres théoriques sont finis ;
-- le terme de Poisson réalisé par les sous-couches égale le calcul continu à 2 % près, avec et sans sources résolues ;
-- les spectres simulés égalent la théorie calculée sur les couches du simulateur à 5 % près, et cette théorie égale μ(θ) continu à 3 % près.
+- the bands and the PSF are correctly normalised;
+- the 21 theoretical spectra are finite;
+- the Poisson term realised by the sub-shells equals the continuous calculation to within 2 %, with and without resolved sources;
+- the simulated spectra equal the theory computed on the shells of the simulator to within 5 %, and this theory equals the continuous μ(θ) to within 3 %;
+- the simulator is reproducible: the same θ and the same seed give the same summaries, galactic foreground included.
 
-Le notebook 01 compare les 21 spectres mesurés (masques, bruit, NaMaster) à μ(θ). Avec un avant-plan uniforme, l'accord est bon. Avec l'avant-plan réel, γ×γ est contaminé à ℓ ≲ 70, tandis que γ×galaxies ne l'est pas.
+Notebook 01 compares the 21 measured spectra (masks, noise, NaMaster) with μ(θ). With a uniform foreground, the agreement is good. With the real foreground, γ×γ is contaminated at ℓ ≲ 70, while γ×galaxies is not.
 
-## Limites connues
+## Known limitations
 
-- **Instrument approché.** PSF gaussienne au lieu des fonctions de King des IRF ; exposition analytique au lieu de `gtexpcube2` ; avant-plan paramétrique au lieu de `gll_iem` ; catalogue simulé au lieu de 4FGL.
-- **Physique simplifiée.**
-  - Une seule population de sources, avec un seul spectre.
-  - P(k) linéaire, sans terme 1-halo.
+- **Approximate instrument.** Gaussian PSF instead of the King functions of the IRFs; analytical exposure instead of `gtexpcube2`; parametric foreground instead of `gll_iem`; simulated catalogue instead of 4FGL.
+- **Simplified physics.**
+  - A single population of sources, with a single spectrum.
+  - Linear P(k), without a 1-halo term.
   - Limber.
-  - n(z) des galaxies en créneau.
-- **Petits écarts du simulateur.**
-  - Un déficit d'environ 2 % aux plus grands angles (ℓ < 40), probablement lié à la transformation lognormale aux ℓ = 0, 1. C'est une hypothèse non vérifiée.
-  - Un léger excès, d'environ 1σ de la moyenne par bande, sur γ×γ de la bande 1, non expliqué.
-  - Les deux sont petits devant la variance cosmique.
-- **Détection de mauvaise spécification.** Sur de petits jeux d'entraînement, les variantes « bubble » et « bright_ps » ne sont pas détectées dans le latent. Il reste à voir avec ~10⁴ simulations.
+  - Top-hat galaxy n(z).
+- **Small deviations of the simulator.**
+  - A deficit of about 2 % at the largest angles (ℓ < 40), probably related to the lognormal transformation at ℓ = 0, 1. This is an unverified hypothesis.
+  - A slight excess, of about 1σ of the mean per band, on γ×γ of band 1, unexplained.
+  - Both are small compared with cosmic variance.
+- **Misspecification detection.** The "bubble" and "bright_ps" variants are not detected in the latent space, even with the 10⁴ training simulations: at the threshold of 5 % false alarms, the alarm rate over the 200 observations at the fiducial point is 0 % for "bubble" and 0 to 1 % for "bright_ps" across the 4 variants (0 % for the in-model "standard" observations: the threshold is the 95th percentile of the distance over the training simulations, whose θ spans the whole prior, whereas these observations all share the fiducial θ, near the centre of the prior). Yet they bias the posterior: averaged over 20 observations, its mean moves by +0.7 to +1.2 σ on A_fg for "bubble", and by +1.2 to +2.2 σ on Ω_m without the galaxies and +1.3 to +1.9 σ on A_fg with the galaxies for "bright_ps" (σ: standard deviation of the posterior), against at most 0.5 σ for "standard".
 
-## Pistes
+## Next steps
 
-- **Variante NRE** avec `swyft`, pour comparer avec NPE.
-- **Réseau sur les cartes HEALPix elles-mêmes** (convolutions sur la sphère, type DeepSphere) au lieu des résumés.
-- **Vrais produits Fermi** (IRF, exposition, `gll_iem`, 4FGL-DR4) et vrai catalogue de galaxies.
-- **NPE séquentielle**, pour concentrer les simulations près de l'observation.
+- **NRE variant** with `swyft`, to compare with NPE.
+- **Network on the HEALPix maps themselves** (convolutions on the sphere, DeepSphere-style) instead of the summaries.
+- **Real Fermi products** (IRFs, exposure, `gll_iem`, 4FGL-DR4) and a real galaxy catalogue.
+- **Sequential NPE**, to concentrate the simulations near the observation.
 
-## Références
+## References
 
-- CCL : Chisari et al. 2019, ApJS 242, 2
-- GLASS : Tessore et al. 2023, OJAp 6, 11
-- NaMaster : Alonso et al. 2019, MNRAS 484, 4127
-- sbi : Tejero-Cantero et al. 2020, JOSS 5, 2505
-- Neural Spline Flows : Durkan et al. 2019
-- Compression VMIM : Jeffrey, Alsing & Lanusse 2021, MNRAS 501, 954
-- TARP : Lemos et al. 2023, ICML
-- Halos : Tinker et al. 2008, ApJ 688, 709 ; Tinker et al. 2010, ApJ 724, 878
-- Corrélation croisée gamma × galaxies : Xia et al. 2015, ApJS 217, 15 ; Ammazzalorso et al. 2020, PRL 124, 101102
+- CCL: Chisari et al. 2019, ApJS 242, 2
+- GLASS: Tessore et al. 2023, OJAp 6, 11
+- NaMaster: Alonso et al. 2019, MNRAS 484, 4127
+- sbi: Tejero-Cantero et al. 2020, JOSS 5, 2505
+- Neural Spline Flows: Durkan et al. 2019
+- VMIM compression: Jeffrey, Alsing & Lanusse 2021, MNRAS 501, 954
+- TARP: Lemos et al. 2023, ICML
+- Halos: Tinker et al. 2008, ApJ 688, 709; Tinker et al. 2010, ApJ 724, 878
+- Gamma-ray × galaxy cross-correlation: Xia et al. 2015, ApJS 217, 15; Ammazzalorso et al. 2020, PRL 124, 101102

@@ -1,9 +1,9 @@
 """
-train.py -- Entraîne les posteriors NPE.
+train.py -- Trains the NPE posteriors.
 
-    python scripts/train.py --variant all          # ou fermi_cl, fermi_cl_pdf, joint_cl, joint_cl_pdf
+    python scripts/train.py --variant all          # or fermi_cl, fermi_cl_pdf, joint_cl, joint_cl_pdf
 
-Sur CPU par défaut : pour un MLP de cette taille, le GPU (MPS) n'accélère pas et sbi y est moins éprouvé.
+On CPU by default: for an MLP of this size, the GPU (MPS) brings no speed-up and sbi is less tested on it.
 """
 import argparse
 import os
@@ -20,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", default="all", choices=list(VARIANTS) + ["all"])
     ap.add_argument("--data", default="data/train.npz")
-    ap.add_argument("--n", type=int, default=None, help="n'utiliser que les n premières simulations")
+    ap.add_argument("--n", type=int, default=None, help="use only the first n simulations")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", default="results")
@@ -31,8 +31,8 @@ def main():
     for v in (VARIANTS if a.variant == "all" else [a.variant]):
         r = train(v, data, a.n, a.seed, a.device)
         torch.save(r, f"{a.out}/posterior_{v}.pt")
-        print(f"[{v}] {r['n_train']} simulations, {len(r['val_loss'])} époques, {r['train_time_s']:.0f} s, "
-              f"meilleure perte de validation {min(r['val_loss']):.3f}", flush=True)
+        print(f"[{v}] {r['n_train']} simulations, {len(r['val_loss'])} epochs, {r['train_time_s']:.0f} s, "
+              f"best validation loss {min(r['val_loss']):.3f}", flush=True)
 
 
 if __name__ == "__main__":

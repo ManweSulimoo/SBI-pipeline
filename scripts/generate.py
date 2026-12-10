@@ -1,15 +1,15 @@
 """
-generate.py -- Les simulations de la SBI, en parallèle, par morceaux reprenables.
+generate.py -- The SBI simulations, in parallel, in resumable chunks.
 
-    python scripts/generate.py --n 10000 --out data/train --workers 16       # theta tirés dans le prior
+    python scripts/generate.py --n 10000 --out data/train --workers 16       # theta drawn from the prior
     python scripts/generate.py --n 1000  --out data/test  --workers 16 --seed 1
     python scripts/generate.py --n 200   --out data/fid        --seed 2 --fixed
     python scripts/generate.py --n 200   --out data/fid_bubble --seed 3 --fixed --fg bubble
     python scripts/generate.py --n 200   --out data/fid_bright --seed 4 --fixed --fg bright_ps
 
-Chaque morceau de --chunk simulations est écrit dans <out>_parts/ dès qu'il est fini : relancer la
-même commande reprend où le calcul s'était arrêté. À la fin, tout est réuni dans <out>.npz.
-Un processus par cœur, chacun mono-thread (OMP_NUM_THREADS=1 avant tout import).
+Each chunk of --chunk simulations is written to <out>_parts/ as soon as it is finished: rerunning the
+same command resumes where the computation stopped. At the end, everything is gathered in <out>.npz.
+One process per core, each single-threaded (OMP_NUM_THREADS=1 before any import).
 """
 import os
 
@@ -42,8 +42,8 @@ def _one(args):
     theta, seed, fg = args
     try:
         return theta, seed, _FWD(theta, seed, fg)
-    except Exception as e:                       # une simulation ratée ne doit pas tout arrêter
-        print(f"échec theta={np.round(theta, 3)} seed={seed}: {e}", flush=True)
+    except Exception as e:                       # a failed simulation must not stop everything
+        print(f"failed theta={np.round(theta, 3)} seed={seed}: {e}", flush=True)
         return theta, seed, None
 
 
@@ -52,17 +52,17 @@ def merge(out):
     merged = {k: np.concatenate([x[k] for x in d]) for k in ["theta", "cl", "pdf", "aux", "seed"]}
     merged["ell"] = d[0]["ell"]
     np.savez(f"{out}.npz", **merged)
-    print(f"{out}.npz : {len(merged['theta'])} simulations")
+    print(f"{out}.npz: {len(merged['theta'])} simulations")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, required=True)
-    ap.add_argument("--out", required=True, help="ex. data/train (sans extension)")
+    ap.add_argument("--out", required=True, help="e.g. data/train (without extension)")
     ap.add_argument("--workers", type=int, default=max(os.cpu_count() - 2, 1))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--chunk", type=int, default=100)
-    ap.add_argument("--fixed", action="store_true", help="theta fiduciel pour toutes les simulations")
+    ap.add_argument("--fixed", action="store_true", help="fiducial theta for all the simulations")
     ap.add_argument("--fg", default="standard", choices=["standard", "bubble", "bright_ps", "flat"])
     a = ap.parse_args()
 
@@ -85,7 +85,7 @@ def main():
             done += len(jobs)
             el = time.time() - t0
             print(f"{min(c0 + a.chunk, a.n)}/{a.n}  ({el / 60:.1f} min, "
-                  f"~{el / done * (a.n - c0 - len(jobs)) / 60:.0f} min restantes)", flush=True)
+                  f"~{el / done * (a.n - c0 - len(jobs)) / 60:.0f} min left)", flush=True)
     merge(a.out)
 
 

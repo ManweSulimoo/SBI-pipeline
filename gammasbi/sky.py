@@ -1,21 +1,21 @@
 """
-sky.py -- Le ciel extragalactique simulé avec GLASS : couches lognormales et sources discrètes.
+sky.py -- The extragalactic sky simulated with GLASS: lognormal shells and discrete sources.
 
-Deux grilles en redshift entre z = 0.05 et 1.35 :
-  * couches de MATIÈRE (~200 Mpc/h, 13 couches, un bord à la frontière des bins de galaxies) :
-    dans chacune, deux champs lognormaux corrélés tirés par GLASS, un pour les halos émetteurs
-    (biais b_gamma,k, moyenne de b(M) pondérée par le flux) et un pour les galaxies (biais b_g),
-    de spectres b^2 C_k, b_g^2 C_k et b_gamma,k b_g C_k (C_k : C_ell de matière de la couche,
-    CCL, Limber). Toujours > -1 par construction : pas de biais linéaire 1 + b delta à tronquer
-    (ce qui fausserait l'agrégation des halos massifs, b ~ 3 à 6). Plus fines, les couches
-    seraient trop contrastées près de nous pour qu'un biais linéaire ait un sens ;
-  * sous-couches de FLUX (10 % de la distance chacune, 42 sous-couches) : elles fixent la distance,
-    donc le flux, de chaque halo. Le terme de Poisson est dominé par les sources proches, dont le
-    flux varie vite avec la distance : il faut des sous-couches fines près de nous.
+Two redshift grids between z = 0.05 and 1.35:
+  * MATTER shells (~200 Mpc/h, 13 shells, one edge at the boundary between the galaxy bins):
+    in each one, two correlated lognormal fields drawn by GLASS, one for the emitting halos
+    (bias b_gamma,k, mean of b(M) weighted by the flux) and one for the galaxies (bias b_g),
+    with spectra b^2 C_k, b_g^2 C_k and b_gamma,k b_g C_k (C_k: matter C_ell of the shell,
+    CCL, Limber). Always > -1 by construction: no linear bias 1 + b delta to truncate
+    (which would distort the clustering of the massive halos, b ~ 3 to 6). Thinner, the shells
+    would be too contrasted near us for a linear bias to make sense;
+  * FLUX sub-shells (10 % of the distance each, 42 sub-shells): they set the distance,
+    hence the flux, of each halo. The Poisson term is dominated by the nearby sources, whose
+    flux varies quickly with distance: thin sub-shells are needed near us.
 
-Dans chaque sous-couche et chaque pixel : pour chaque masse M > M_min, un nombre entier de halos
-N ~ Poisson(n(M) dV (1 + delta_gamma)), chacun de flux F(M, z) ; et N_gal ~ Poisson(n_g dV (1 + delta_g)).
-Le terme de Poisson des sources apparaît de lui-même, avec sa vraie amplitude.
+In each sub-shell and each pixel: for each mass M > M_min, an integer number of halos
+N ~ Poisson(n(M) dV (1 + delta_gamma)), each with flux F(M, z); and N_gal ~ Poisson(n_g dV (1 + delta_g)).
+The Poisson term of the sources appears by itself, with its true amplitude.
 """
 import glass
 import healpy as hp
@@ -29,10 +29,10 @@ from .halos import mass_function_and_bias
 from .theory import N_GAL_BINS, galaxy_dndz
 
 
-# ---------------------------------------------------------------- grilles en redshift
+# ---------------------------------------------------------------- redshift grids
 def shell_edges(matter_dchi=MATTER_DCHI, flux_dlnchi=FLUX_DLNCHI, cosmo_ref=None):
-    """Bords en redshift des couches de matière et des sous-couches de flux (les premiers font partie
-    des seconds). Placés avec une cosmologie de référence : une grille de calcul, pas un paramètre."""
+    """Redshift edges of the matter shells and of the flux sub-shells (the former are among
+    the latter). Placed with a reference cosmology: a computation grid, not a parameter."""
     cosmo_ref = make_cosmo(0.3, 0.8) if cosmo_ref is None else cosmo_ref
     zg = np.linspace(Z_MIN, Z_MAX, 4000)
     chi = comoving_distance(cosmo_ref, zg)
@@ -48,14 +48,14 @@ def shell_edges(matter_dchi=MATTER_DCHI, flux_dlnchi=FLUX_DLNCHI, cosmo_ref=None
 
 
 def make_shells(edges, nz=40):
-    """Une fenêtre GLASS en créneau (poids uniforme en z) par couche."""
+    """One top-hat GLASS window (uniform weight in z) per shell."""
     return [glass.RadialWindow(np.linspace(z0, z1, nz), np.ones(nz), 0.5 * (z0 + z1))
             for z0, z1 in zip(edges[:-1], edges[1:])]
 
 
 def shell_matter_cls(cosmo, shells, lmax=LMAX):
-    """C_ell de matière de chaque couche (CCL, Limber), ell = 0..lmax ; ell = 0, 1 prolongés par C_2
-    (la transformation lognormale en a besoin ; 0 imposerait un dipôle gaussien négatif)."""
+    """Matter C_ell of each shell (CCL, Limber), ell = 0..lmax; ell = 0, 1 extended by C_2
+    (the lognormal transformation needs them; 0 would impose a negative Gaussian dipole)."""
     ell = np.arange(2, lmax + 1)
     out = []
     for sh in shells:
@@ -66,8 +66,8 @@ def shell_matter_cls(cosmo, shells, lmax=LMAX):
 
 
 def tracer_cls(cls_m, b_gamma, b_gal):
-    """Spectres des champs (gamma_0, gal_0, gamma_1, gal_1, ...) dans l'ordre GLASS des paires
-    (i, i), (i, i-1), ..., (i, 0) ; nuls entre couches différentes (disjointes, Limber)."""
+    """Spectra of the fields (gamma_0, gal_0, gamma_1, gal_1, ...) in the GLASS order of the pairs
+    (i, i), (i, i-1), ..., (i, 0); zero between different shells (disjoint, Limber)."""
     nk = len(cls_m)
     amp = np.ravel(np.column_stack([b_gamma, np.full(nk, b_gal)]))
     cls = []
@@ -77,10 +77,10 @@ def tracer_cls(cls_m, b_gamma, b_gal):
     return cls
 
 
-# ---------------------------------------------------------------- contenu des sous-couches
+# ---------------------------------------------------------------- contents of the sub-shells
 def subshell_contents(cosmo, z_flux, lmmin, alpha, nside=NSIDE, model="tinker"):
-    """Par sous-couche : halos émetteurs moyens par pixel et par masse, biais, flux, et fraction des
-    galaxies de chaque bin qui s'y trouve."""
+    """Per sub-shell: mean emitting halos per pixel and per mass, bias, flux, and fraction of the
+    galaxies of each bin that lie in it."""
     pix = hp.nside2pixarea(nside)
     emit = LOG10M >= lmmin
     dlog = LOG10M[1] - LOG10M[0]
@@ -98,7 +98,7 @@ def subshell_contents(cosmo, z_flux, lmmin, alpha, nside=NSIDE, model="tinker"):
 
 
 def realised_poisson(contents, nside=NSIDE, flux_cut=None):
-    """Terme de Poisson des sources réalisé par les sous-couches [sr] (F <= flux_cut si donné)."""
+    """Poisson term of the sources realised by the sub-shells [sr] (F <= flux_cut if given)."""
     keep = (lambda c: c["flux"] <= flux_cut) if flux_cut is not None else (lambda c: slice(None))
     s1 = sum((c["nbar"] * c["flux"])[keep(c)].sum() for c in contents)
     s2 = sum((c["nbar"] * c["flux"] ** 2)[keep(c)].sum() for c in contents)
@@ -106,8 +106,8 @@ def realised_poisson(contents, nside=NSIDE, flux_cut=None):
 
 
 def resolved_flux_cut(contents, n_resolved, nside=NSIDE):
-    """Seuil de flux au-dessus duquel il y a n_resolved halos en moyenne sur le ciel : les sources
-    « détectées » (l'équivalent du catalogue 4FGL), qui seront masquées."""
+    """Flux threshold above which there are n_resolved halos on average over the sky: the
+    "detected" sources (the equivalent of the 4FGL catalogue), which will be masked."""
     nb = np.concatenate([c["nbar"] for c in contents]) * hp.nside2npix(nside)
     fl = np.concatenate([c["flux"] for c in contents])
     order = np.argsort(fl)[::-1]
@@ -117,8 +117,8 @@ def resolved_flux_cut(contents, n_resolved, nside=NSIDE):
 
 # ---------------------------------------------------------------- simulation
 class GlassSky:
-    """Prépare ce qui ne dépend que de theta (grilles, spectres GLASS, contenu des couches),
-    puis simule autant de réalisations que voulu (GlassSky(theta).simulate(seed))."""
+    """Prepares what depends only on theta (grids, GLASS spectra, contents of the shells),
+    then simulates as many realisations as wanted (GlassSky(theta).simulate(seed))."""
 
     def __init__(self, theta, nside=NSIDE, lmax=LMAX, model="tinker", n_resolved=None, cosmo=None):
         om, s8, lmmin, alpha, bg, _ = [float(t) for t in theta]
@@ -128,7 +128,7 @@ class GlassSky:
         self.shells = make_shells(self.z_matter)
         nk = len(self.shells)
         cls = glass.discretized_cls(shell_matter_cls(self.cosmo, self.shells, lmax), nside=nside, lmax=lmax)
-        self.cls_m = list(cls)                                          # fenêtre du pixel incluse
+        self.cls_m = list(cls)                                          # pixel window included
         self.contents = subshell_contents(self.cosmo, self.z_flux, lmmin, alpha, nside, model)
         self.parent = np.searchsorted(self.z_matter, [c["zc"] for c in self.contents]) - 1
         fb, f = np.zeros(nk), np.zeros(nk)
@@ -138,8 +138,8 @@ class GlassSky:
         self.b_gamma, self.mean_flux = fb / f, f.sum()
         self.fields = [glass.grf.Lognormal(1.0) for _ in range(2 * nk)]
         gls = glass.solve_gaussian_spectra(self.fields, tracer_cls(self.cls_m, self.b_gamma, bg))
-        # gamma_k et gal_k suivent la même matière (corrélation 1) : covariance seulement semi-définie.
-        # On remonte les valeurs propres nulles à 1e-6 x la plus grande (corrélation 0.999999).
+        # gamma_k and gal_k follow the same matter (correlation 1): the covariance is only semi-definite.
+        # The zero eigenvalues are raised to 1e-6 x the largest one (correlation 0.999999).
         self.gls = glass.regularized_spectra(gls, method="clip", rtol=1e-6)
         self.flux_cut = None if n_resolved is None else resolved_flux_cut(self.contents, n_resolved, nside)
         self.groups = []
@@ -154,13 +154,13 @@ class GlassSky:
         self.ngal = GALAXIES_PER_SR * hp.nside2pixarea(nside)
 
     def simulate(self, seed=None):
-        """Une réalisation : carte de flux extragalactique (toutes sources), comptages de galaxies,
-        pixels des sources résolues. Les halos sont tirés en deux régimes, sans changer la statistique :
-          * rares (moins d'un par pixel en moyenne ; ils portent > 99 % du terme de Poisson) : Poisson
-            exact, en deux temps, le nombre de halos rares par pixel ~ Poisson(sum_c n_c (1 + delta)),
-            puis la catégorie (masse, sous-couche) de chacun, de probabilité proportionnelle à n_c ;
-          * abondants et faibles : limite gaussienne de leur somme, même moyenne sum n F (1 + delta)
-            et même variance sum n F^2 (1 + delta) dans chaque pixel."""
+        """One realisation: extragalactic flux map (all sources), galaxy counts,
+        pixels of the resolved sources. The halos are drawn in two regimes, without changing the statistics:
+          * rare (fewer than one per pixel on average; they carry > 99 % of the Poisson term): exact
+            Poisson, in two steps, the number of rare halos per pixel ~ Poisson(sum_c n_c (1 + delta)),
+            then the category (mass, sub-shell) of each one, with probability proportional to n_c;
+          * abundant and faint: Gaussian limit of their sum, same mean sum n F (1 + delta)
+            and same variance sum n F^2 (1 + delta) in each pixel."""
         rng = np.random.default_rng(seed)
         npix = hp.nside2npix(self.nside)
         flux, gal, bright = np.zeros(npix), np.zeros((N_GAL_BINS, npix)), []
@@ -181,9 +181,9 @@ class GlassSky:
                 "bright_pix": np.concatenate(bright) if bright else np.array([], int)}
 
     def discrete_theory(self):
-        """Spectres que simulate() doit redonner exactement en moyenne, avant l'instrument :
-        delta_eg = flux / mean_flux - 1 (toutes sources) et delta des galaxies, bruits compris.
-        C^XY = sum_k W_X,k W_Y,k C_k (+ Poisson des sources, + bruit de grenaille des galaxies)."""
+        """Spectra that simulate() must give back exactly on average, before the instrument:
+        delta_eg = flux / mean_flux - 1 (all sources) and delta of the galaxies, noises included.
+        C^XY = sum_k W_X,k W_Y,k C_k (+ Poisson of the sources, + shot noise of the galaxies)."""
         nk = len(self.shells)
         w = np.zeros((1 + N_GAL_BINS, nk))
         for c, k in zip(self.contents, self.parent):

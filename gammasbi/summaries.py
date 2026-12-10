@@ -1,15 +1,15 @@
 """
-summaries.py -- Le simulateur complet de la SBI : theta -> résumés.
+summaries.py -- The full simulator of the SBI: theta -> summaries.
 
-    theta -> GlassSky (CCL + GLASS + sources) -> instrument (Fermi) -> analysis -> résumés
+    theta -> GlassSky (CCL + GLASS + sources) -> instrument (Fermi) -> analysis -> summaries
 
-  * "cl"  : les 21 spectres (10 gamma x gamma entre bandes, 8 gamma x galaxies, 3 galaxies),
-            16 bandes en ell (ell <= 256) -> (21, 16) ;
-  * "pdf" : distribution des pixels de chaque carte gamma lissée à 1 deg, 6 quantiles -> (4, 6) ;
-            elle voit les sources brillantes et l'asymétrie que les C_ell ne voient pas ;
-  * "aux" : quantités cachées, jamais données au réseau, qui ne dépendent que de theta : biais gamma
-            effectif, log10 du terme de Poisson non résolu, fraction de l'intensité dans les sources
-            résolues. Elles servent à interpréter le latent.
+  * "cl"  : the 21 spectra (10 gamma x gamma between bands, 8 gamma x galaxies, 3 galaxies),
+            16 bands in ell (ell <= 256) -> (21, 16);
+  * "pdf" : pixel distribution of each gamma map smoothed at 1 deg, 6 quantiles -> (4, 6);
+            it sees the bright sources and the asymmetry that the C_ell do not see;
+  * "aux" : hidden quantities, never given to the network, that depend only on theta: effective
+            gamma bias, log10 of the unresolved Poisson term, fraction of the intensity in the resolved
+            sources. They are used to interpret the latent space.
 """
 import numpy as np
 
@@ -33,7 +33,7 @@ def hidden_quantities(sky):
 
 class Forward:
     """Forward()(theta, seed, fg_kind) -> {"cl", "pdf", "aux", "ell"}.
-    Garde ce qui ne dépend pas de theta (PSF des bandes, exposition, gabarit, couplage des galaxies)."""
+    Keeps what does not depend on theta (PSF of the bands, exposure, template, galaxy coupling)."""
 
     def __init__(self, nside=NSIDE):
         self.nside = nside
