@@ -1,9 +1,9 @@
 """
-models.py -- Le réseau de compression de la SBI.
+models.py -- The compression network of the SBI.
 
-Dans un module de la bibliothèque (et pas dans un script) : torch.save enregistre la classe par
-son module, et un script lancé directement s'appelle "__main__" ; les posteriors sauvegardés ne
-pourraient pas être relus ailleurs.
+In a module of the library (and not in a script): torch.save records the class by its
+module, and a script run directly is called "__main__"; the saved posteriors could
+not be read elsewhere.
 """
 import torch.nn as nn
 
@@ -11,7 +11,7 @@ LATENT_DIM = 16
 
 
 class SummaryMLP(nn.Module):
-    """Résumés (centrés-réduits par sbi) -> LATENT_DIM nombres : l'« espace latent »."""
+    """Summaries (standardised by sbi) -> LATENT_DIM numbers: the "latent space"."""
 
     def __init__(self, in_dim, latent_dim=LATENT_DIM, hidden=256):
         super().__init__()

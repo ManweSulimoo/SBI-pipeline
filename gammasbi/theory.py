@@ -1,15 +1,15 @@
 """
-theory.py -- mu(theta) : la prédiction analytique des spectres (halo model + Limber, CCL).
+theory.py -- mu(theta): the analytical prediction of the spectra (halo model + Limber, CCL).
 
-Pour chaque carte (bandes gamma, deux bins de galaxies) :
-    C_ell^XY = f_X f_Y B_X B_Y [ C_ell^2-halo + terme de Poisson des sources ]       (pixwin^2 sur le 2-halo)
-  * 2-halo (Limber) : C_ell = int dchi W_X W_Y / chi^2 b_X b_Y P_lin(ell / chi), par ccl.angular_cl,
-    un traceur par carte. Pour le gamma, noyau dI/dz et biais b_gamma(z) (moyenne de b(M) pondérée
-    par le flux) : la même structure qu'un traceur de galaxies ;
-  * Poisson des sources (gamma x gamma seulement, toutes bandes, plat en ell) : int dV n F^2 / I^2 ;
-  * f_b, B_b : fraction extragalactique et PSF de la bande (instrument), 1 pour les galaxies.
-Les sources résolues (F > flux_cut, masquées) sont retirées du noyau et du terme de Poisson.
-Sans bruit ni avant-plan : ceux-ci sont estimés sur les données (bruit) ou marginalisés (avant-plan).
+For each map (gamma bands, two galaxy bins):
+    C_ell^XY = f_X f_Y B_X B_Y [ C_ell^2-halo + Poisson term of the sources ]       (pixwin^2 on the 2-halo)
+  * 2-halo (Limber): C_ell = int dchi W_X W_Y / chi^2 b_X b_Y P_lin(ell / chi), by ccl.angular_cl,
+    one tracer per map. For the gamma rays, kernel dI/dz and bias b_gamma(z) (mean of b(M) weighted
+    by the flux): the same structure as a galaxy tracer;
+  * Poisson of the sources (gamma x gamma only, all bands, flat in ell): int dV n F^2 / I^2;
+  * f_b, B_b: extragalactic fraction and PSF of the band (instrument), 1 for the galaxies.
+The resolved sources (F > flux_cut, masked) are removed from the kernel and from the Poisson term.
+No noise and no foreground: these are estimated on the data (noise) or marginalised (foreground).
 """
 import healpy as hp
 import numpy as np
@@ -24,8 +24,8 @@ N_GAL_BINS = len(GAL_BIN_EDGES) - 1
 
 
 def gamma_kernel(cosmo, lmmin, alpha, z=None, model="tinker", flux_cut=None):
-    """D'où vient l'émission gamma. Renvoie (z, dI/dz, b_gamma(z), poisson [sr]).
-    Un halo M > M_min émet L = (M / M_min)^alpha, de flux F = L / (chi (1 + z))^2 (unités du code)."""
+    """Where the gamma-ray emission comes from. Returns (z, dI/dz, b_gamma(z), poisson [sr]).
+    A halo M > M_min emits L = (M / M_min)^alpha, with flux F = L / (chi (1 + z))^2 (code units)."""
     z = np.linspace(Z_MIN, Z_MAX, 200) if z is None else z
     chi, dv = comoving_distance(cosmo, z), dvdz(cosmo, z)
     lum = np.where(LOG10M >= lmmin, 10 ** (alpha * (LOG10M - lmmin)), 0.0)
@@ -44,7 +44,7 @@ def gamma_kernel(cosmo, lmmin, alpha, z=None, model="tinker", flux_cut=None):
 
 
 def galaxy_dndz(z, gal_bin):
-    """n(z) du bin gal_bin : uniforme entre ses bords, normalisé à 1."""
+    """n(z) of the bin gal_bin: uniform between its edges, normalised to 1."""
     z0, z1 = GAL_BIN_EDGES[gal_bin], GAL_BIN_EDGES[gal_bin + 1]
     return np.where((z >= z0) & (z <= z1), 1.0 / (z1 - z0), 0.0)
 
@@ -54,13 +54,13 @@ def map_names(nb):
 
 
 def pair_names(nb):
-    """Paires de cartes (a, b, i, j) dans l'ordre des résumés : bandes gamma, puis galaxies."""
+    """Pairs of maps (a, b, i, j) in the order of the summaries: gamma bands, then galaxies."""
     m = map_names(nb)
     return [(m[i], m[j], i, j) for i in range(len(m)) for j in range(i, len(m))]
 
 
 def theory_cls(theta, flux_cut=None, lmax=LMAX, nside=NSIDE, model="tinker", beams=None, cosmo=None):
-    """mu(theta) pour toutes les paires. Renvoie ({"g0g1": C_ell, ...} pour ell = 0..lmax, infos)."""
+    """mu(theta) for all the pairs. Returns ({"g0g1": C_ell, ...} for ell = 0..lmax, info)."""
     om, s8, lmmin, alpha, bg, _ = [float(t) for t in theta]
     cosmo = make_cosmo(om, s8) if cosmo is None else cosmo
     beams = band_beams(lmax) if beams is None else beams

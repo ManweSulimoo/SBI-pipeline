@@ -1,12 +1,12 @@
 """
-Tests de cohérence de la chaîne (pytest tests/, ~1 min). Ils vérifient que chaque étape fait ce
-qu'elle prétend, en se comparant à une prédiction indépendante :
-  * instrument : bandes et PSF bien normalisées ;
-  * théorie : 21 spectres finis, auto-spectres positifs ;
-  * grilles du simulateur : terme de Poisson réalisé = calcul continu (à 2 %) ;
-  * simulateur : spectres simulés = théorie sur ses propres couches (à 5 %, 4 réalisations) ;
-    théorie sur les couches = mu(theta) continu pour les galaxies (à 3 %) ;
-  * simulateur complet : résumés de la bonne forme, finis.
+Consistency tests of the pipeline (pytest tests/, ~1 min). They check that each step does what it
+claims, by comparing it with an independent prediction:
+  * instrument: bands and PSF correctly normalised;
+  * theory: 21 finite spectra, positive auto-spectra;
+  * grids of the simulator: realised Poisson term = continuous calculation (to 2 %);
+  * simulator: simulated spectra = theory on its own shells (to 5 %, 4 realisations);
+    theory on the shells = continuous mu(theta) for the galaxies (to 3 %);
+  * full simulator: summaries of the right shape, finite, and reproducible (same seed, same summaries).
 """
 import os
 import sys
@@ -39,7 +39,7 @@ def sky(cosmo):
 def test_instrument():
     assert np.isclose(band_fraction(2.3).sum(), 1.0)
     b = band_beams()
-    assert b.shape[0] == NB and np.allclose(b[:, 0], 1.0) and np.all(np.diff(b[:, 200]) > 0)   # PSF plus fine à haute énergie
+    assert b.shape[0] == NB and np.allclose(b[:, 0], 1.0) and np.all(np.diff(b[:, 200]) > 0)   # narrower PSF at high energy
 
 
 def test_theory(cosmo, sky):
@@ -86,3 +86,11 @@ def test_forward():
     out = Forward()(THETA_FID, seed=0)
     assert out["cl"].shape == (21, 16) and out["pdf"].shape == (4, 6) and out["aux"].shape == (3,)
     assert np.all(np.isfinite(out["cl"])) and np.all(np.isfinite(out["pdf"]))
+
+
+def test_forward_reproducible():
+    """All the randomness comes from the seed, galactic foreground included."""
+    from gammasbi.summaries import Forward
+    fwd = Forward()
+    a, b = fwd(THETA_FID, seed=0), fwd(THETA_FID, seed=0)
+    assert all(np.array_equal(a[k], b[k]) for k in ["cl", "pdf", "aux"])

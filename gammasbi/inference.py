@@ -1,13 +1,13 @@
 """
-inference.py -- NPE (bibliothèque sbi) : un MLP compresse les résumés en 16 nombres, un Neural
-Spline Flow modélise p(theta | ces 16 nombres) ; les deux sont entraînés ensemble en maximisant
-log q(theta | x), ce qui maximise une borne de l'information mutuelle I(theta ; t(x)) (VMIM).
+inference.py -- NPE (sbi library): an MLP compresses the summaries into 16 numbers, a Neural
+Spline Flow models p(theta | these 16 numbers); both are trained together by maximising
+log q(theta | x), which maximises a bound on the mutual information I(theta ; t(x)) (VMIM).
 
-Quatre variantes, même réseau, seule l'entrée change :
-    fermi_cl      : Fermi seul, 10 spectres gamma x gamma                    -> 160 nombres
-    fermi_cl_pdf  : + distribution des pixels gamma (6 quantiles x 4 bandes)  -> 184
-    joint_cl      : Fermi + galaxies, 21 spectres                             -> 336
-    joint_cl_pdf  : + distribution des pixels gamma                           -> 360
+Four variants, same network, only the input changes:
+    fermi_cl      : Fermi alone, 10 gamma x gamma spectra                     -> 160 numbers
+    fermi_cl_pdf  : + pixel distribution of the gamma maps (6 quantiles x 4 bands) -> 184
+    joint_cl      : Fermi + galaxies, 21 spectra                              -> 336
+    joint_cl_pdf  : + pixel distribution of the gamma maps                    -> 360
 """
 import time
 
@@ -22,13 +22,13 @@ from .models import SummaryMLP
 from .summaries import GAMMA_ONLY
 
 VARIANTS = {"fermi_cl": (False, False), "fermi_cl_pdf": (False, True),
-            "joint_cl": (True, False), "joint_cl_pdf": (True, True)}       # (galaxies, distribution des pixels)
-NAMES = {"fermi_cl": "Fermi seul · C_ℓ", "fermi_cl_pdf": "Fermi seul · C_ℓ + PDF",
+            "joint_cl": (True, False), "joint_cl_pdf": (True, True)}       # (galaxies, pixel distribution)
+NAMES = {"fermi_cl": "Fermi only · C_ℓ", "fermi_cl_pdf": "Fermi only · C_ℓ + PDF",
          "joint_cl": "Fermi + galaxies · C_ℓ", "joint_cl_pdf": "Fermi + galaxies · C_ℓ + PDF"}
 
 
 def select_x(data, variant):
-    """Vecteur d'entrée d'une variante, à partir d'un fichier de simulations (ou d'un dict)."""
+    """Input vector of a variant, from a file of simulations (or a dict)."""
     joint, pdf = VARIANTS[variant]
     cl = np.asarray(data["cl"])
     cl = cl if joint else cl[:, GAMMA_ONLY]
@@ -44,7 +44,7 @@ def prior(device="cpu"):
 
 
 def train(variant, data, n=None, seed=0, device="cpu", max_epochs=500):
-    """Entraîne une variante sur un fichier de simulations ; renvoie un dict prêt pour torch.save."""
+    """Trains a variant on a file of simulations; returns a dict ready for torch.save."""
     torch.manual_seed(seed)
     theta = torch.tensor(data["theta"], dtype=torch.float32)
     x = select_x(data, variant)
@@ -67,14 +67,14 @@ def load_posterior(path):
 
 
 def log_q(post, theta, x, bs=200):
-    """log q(theta_i | x_i) pour chaque paire (densité du flow, en nats)."""
+    """log q(theta_i | x_i) for each pair (density of the flow, in nats)."""
     with torch.no_grad():
         return torch.cat([post.posterior_estimator.log_prob(theta[i:i + bs].unsqueeze(0), condition=x[i:i + bs])[0]
                           for i in range(0, len(theta), bs)]).numpy()
 
 
 def embedder(post):
-    """La compression apprise x -> t (z-score de sbi puis MLP)."""
+    """The learned compression x -> t (sbi z-score then MLP)."""
     net = post.posterior_estimator.embedding_net
     net.eval()
 

@@ -1,14 +1,14 @@
 """
-evaluate.py -- Précision et calibration des posteriors, comparaison des variantes.
+evaluate.py -- Precision and calibration of the posteriors, comparison of the variants.
 
     python scripts/evaluate.py          # -> results/metrics.json, results/figs/{corner_fid,calibration}.png
 
-Sur les simulations test (jamais vues à l'entraînement) :
-  * borne de l'information mutuelle I(theta ; x) >= H(theta) + E[log q(theta | x)] (Barber-Agakov), en nats ;
-  * gains appariés entre variantes (mêmes simulations) : ce qu'apportent les galaxies, la distribution des pixels ;
-  * contraction 1 - Var_post / Var_prior, R^2 de la moyenne a posteriori ;
-  * calibration : couverture à 68 et 95 %, courbes de couverture par paramètre (rangs, comme en SBC), TARP ;
-  * contours sur une observation simulée au point fiduciel.
+On the test simulations (never seen during training):
+  * bound on the mutual information I(theta ; x) >= H(theta) + E[log q(theta | x)] (Barber-Agakov), in nats;
+  * paired gains between variants (same simulations): what the galaxies and the pixel distribution bring;
+  * contraction 1 - Var_post / Var_prior, R^2 of the posterior mean;
+  * calibration: coverage at 68 and 95 %, coverage curves per parameter (ranks, as in SBC), TARP;
+  * contours on a simulated observation at the fiducial point.
 """
 import json
 import os
@@ -73,9 +73,10 @@ def corner(samples, path, truth=THETA_FID):
     plt.close(fig)
 
 
-def main(data="data", res="results"):
+def main(data="data", res="results", seed=0):
     os.makedirs(f"{res}/figs", exist_ok=True)
     torch.set_num_threads(os.cpu_count())
+    torch.manual_seed(seed)                     # reproducible posterior samples (coverage, TARP, contours)
     test, fid = np.load(f"{data}/test.npz"), np.load(f"{data}/fid.npz")
     n_eval = min(N_EVAL, len(test["theta"]))
     theta_all = torch.tensor(test["theta"], dtype=torch.float32)
@@ -112,7 +113,7 @@ def main(data="data", res="results"):
               f"| TARP p = {m['tarp_ks_p']:.2f}", flush=True)
     metrics["paired_gain_nats"] = {f"{a} - {b}": [float((lq[a] - lq[b]).mean()), float((lq[a] - lq[b]).std() / np.sqrt(len(lq[a])))]
                                    for a, b in PAIRS if a in lq and b in lq}
-    print("gains appariés (nats) :", {k: np.round(val, 2).tolist() for k, val in metrics["paired_gain_nats"].items()})
+    print("paired gains (nats):", {k: np.round(val, 2).tolist() for k, val in metrics["paired_gain_nats"].items()})
     json.dump(metrics, open(f"{res}/metrics.json", "w"), indent=1)
     np.savez(f"{res}/fid_samples.npz", **fid_samples)
 
@@ -128,9 +129,9 @@ def main(data="data", res="results"):
     for k in range(7):
         axes[k].plot([0, 1], [0, 1], "k:", lw=1)
         axes[k].set_title(LABELS[k] if k < 6 else "TARP (joint)")
-        axes[k].set_xlabel("niveau nominal")
-    axes[0].set_ylabel("couverture empirique")
-    axes[4].set_ylabel("couverture empirique")
+        axes[k].set_xlabel("nominal level")
+    axes[0].set_ylabel("empirical coverage")
+    axes[4].set_ylabel("empirical coverage")
     axes[6].legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(f"{res}/figs/calibration.png", dpi=130)

@@ -1,9 +1,9 @@
 """
-halos.py -- Fonction de masse et biais des halos, confiés à CCL (pyccl.halos), en unités h.
+halos.py -- Halo mass function and bias, delegated to CCL (pyccl.halos), in h units.
 
-    "tinker"  : Tinker et al. (2008) pour n(M), Tinker et al. (2010) pour b(M), masses « 200m ».
-                Calibré sur des simulations N-corps : le choix standard des analyses récentes (défaut).
-    "sheth99" : Sheth & Tormen (1999), masses « friends-of-friends ».
+    "tinker"  : Tinker et al. (2008) for n(M), Tinker et al. (2010) for b(M), "200m" masses.
+                Calibrated on N-body simulations: the standard choice of recent analyses (default).
+    "sheth99" : Sheth & Tormen (1999), "friends-of-friends" masses.
 """
 import numpy as np
 import pyccl as ccl
@@ -18,8 +18,8 @@ _MODELS = {
 
 
 def mass_function_and_bias(cosmo, log10m, z, model="tinker"):
-    """dn/dlog10M [(Mpc/h)^-3] et biais b(M) des halos de masse 10**log10m [Msun/h] au redshift z.
-    CCL travaille en Msun et Mpc^-3 : M_CCL = M / h et dn/dlog10M = (dn/dlog10M)_CCL / h^3."""
+    """dn/dlog10M [(Mpc/h)^-3] and bias b(M) of the halos of mass 10**log10m [Msun/h] at redshift z.
+    CCL works in Msun and Mpc^-3: M_CCL = M / h and dn/dlog10M = (dn/dlog10M)_CCL / h^3."""
     mf_cls, bias_cls, mass_def = _MODELS[model]
     m = 10 ** np.asarray(log10m, dtype=float) / H
     a = float(scale_factor(z))
