@@ -17,6 +17,7 @@ from gammasbi.inference import VARIANTS, train   # noqa: E402
 
 
 def main():
+    """Command line: trains the chosen variants and saves each one to <out>/posterior_<variant>.pt."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", default="all", choices=list(VARIANTS) + ["all"])
     ap.add_argument("--data", default="data/train.npz")

@@ -32,6 +32,7 @@ _FWD = None
 
 
 def _init():
+    """Builds the Forward of each worker process (initializer of the Pool)."""
     global _FWD
     warnings.filterwarnings("ignore")
     from gammasbi.summaries import Forward
@@ -39,6 +40,7 @@ def _init():
 
 
 def _one(args):
+    """One simulation of args = (theta, seed, fg); returns (theta, seed, summaries), summaries None if it fails."""
     theta, seed, fg = args
     try:
         return theta, seed, _FWD(theta, seed, fg)
@@ -48,6 +50,7 @@ def _one(args):
 
 
 def merge(out):
+    """Gathers the chunks <out>_parts/part_*.npz into <out>.npz."""
     d = [np.load(p) for p in sorted(glob.glob(f"{out}_parts/part_*.npz"))]
     merged = {k: np.concatenate([x[k] for x in d]) for k in ["theta", "cl", "pdf", "aux", "seed"]}
     merged["ell"] = d[0]["ell"]
@@ -56,6 +59,7 @@ def merge(out):
 
 
 def main():
+    """Command line: draws theta and the seeds, runs the simulations chunk by chunk, then merges them."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, required=True)
     ap.add_argument("--out", required=True, help="e.g. data/train (without extension)")

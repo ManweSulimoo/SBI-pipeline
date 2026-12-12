@@ -37,6 +37,7 @@ PAIRS = [("joint_cl", "fermi_cl"), ("joint_cl_pdf", "fermi_cl_pdf"),
 
 
 def corner(samples, path, truth=THETA_FID):
+    """Corner plot of the posterior samples of each variant ({variant: array (n, 6)}), saved to path."""
     n = len(PARAM_NAMES)
     fig, axes = plt.subplots(n, n, figsize=(2.1 * n, 2.1 * n))
     rng = [(PRIOR_LOW[i], PRIOR_HIGH[i]) for i in range(n)]
@@ -74,6 +75,7 @@ def corner(samples, path, truth=THETA_FID):
 
 
 def main(data="data", res="results", seed=0):
+    """Evaluates the trained variants on the test simulations: metrics.json, fid_samples.npz and the figures."""
     os.makedirs(f"{res}/figs", exist_ok=True)
     torch.set_num_threads(os.cpu_count())
     torch.manual_seed(seed)                     # reproducible posterior samples (coverage, TARP, contours)

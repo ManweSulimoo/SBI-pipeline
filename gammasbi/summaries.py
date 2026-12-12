@@ -25,6 +25,7 @@ AUX_NAMES = ["b_gamma_eff", "log10_poisson_unres", "resolved_fraction"]
 
 
 def hidden_quantities(sky):
+    """The 3 hidden quantities of a GlassSky, in the order of AUX_NAMES (array (3,))."""
     s1 = sum((c["nbar"] * c["flux"]).sum() for c in sky.contents)
     sb = sum((c["nbar"] * c["flux"] * c["bias"]).sum() for c in sky.contents)
     sr = sum((c["nbar"] * c["flux"])[c["flux"] > sky.flux_cut].sum() for c in sky.contents)
@@ -33,9 +34,22 @@ def hidden_quantities(sky):
 
 class Forward:
     """Forward()(theta, seed, fg_kind) -> {"cl", "pdf", "aux", "ell"}.
-    Keeps what does not depend on theta (PSF of the bands, exposure, template, galaxy coupling)."""
+    Keeps what does not depend on theta (PSF of the bands, exposure, template, galaxy coupling).
+
+    Attributes:
+        nside (int): HEALPix resolution.
+        beams (np.ndarray): B_ell of the bands, shape (NB, 3 nside).
+        expo (np.ndarray): relative exposure, shape (npix,).
+        tmpl (np.ndarray): foreground template, shape (npix,).
+        w_galgal (pymaster.NmtWorkspace or None): galaxy x galaxy coupling matrix, computed at the first call.
+    """
 
     def __init__(self, nside=NSIDE):
+        """Computes the beams, the exposure and the foreground template.
+
+        Args:
+            nside (int): HEALPix resolution.
+        """
         self.nside = nside
         self.beams = band_beams(3 * nside - 1)
         self.expo = exposure_map(nside)
@@ -43,6 +57,19 @@ class Forward:
         self.w_galgal = None
 
     def __call__(self, theta, seed, fg_kind="standard", return_maps=False):
+        """One simulation: theta -> sky -> photons -> summaries.
+
+        Args:
+            theta (array-like): the 6 parameters, in the order of PARAM_NAMES.
+            seed (int): seed of the simulation (sky, foreground and photons).
+            fg_kind (str): foreground, "standard", "bubble", "bright_ps" or "flat" (see instrument.py).
+            return_maps (bool): also return the intermediate products.
+
+        Returns:
+            dict: "cl" (spectra, (21, 16)), "pdf" (pixel distribution, (NB, 6)), "aux" (hidden quantities,
+            (3,)) and "ell" (multipoles of the bands, (16,)); with return_maps, also "sky" (GlassSky),
+            "sim" (output of GlassSky.simulate), "counts", "masks", "deltas", "noise" and "estimator".
+        """
         rng = np.random.default_rng(seed)
         sky = GlassSky(theta, nside=self.nside, n_resolved=N_RESOLVED)
         sim = sky.simulate(seed=int(rng.integers(2 ** 62)))

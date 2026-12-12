@@ -38,12 +38,23 @@ def band_fraction(index, edges=E_BANDS):
 
 
 def band_photons_per_pixel(nside=NSIDE):
+    """Mean number of photons per pixel in each band (array (NB,)), for a spectrum E^-GAMMA_EG."""
     return PHOTONS_PER_SR * hp.nside2pixarea(nside) * band_fraction(GAMMA_EG)
 
 
 def band_beams(lmax=LMAX, edges=E_BANDS, index=GAMMA_EG, n_e=50):
     """B_ell of each band: Gaussian beam of theta_68(E) averaged over the band, weighted by the
-    number of photons. Array (NB, lmax + 1)."""
+    number of photons.
+
+    Args:
+        lmax (int): largest multipole.
+        edges (np.ndarray): band edges [GeV], shape (NB + 1,).
+        index (float): photon index of the spectrum E^-index used as the weight.
+        n_e (int): number of energies per band for the average.
+
+    Returns:
+        np.ndarray: B_ell of each band, shape (NB, lmax + 1), equal to 1 at ell = 0.
+    """
     ell = np.arange(lmax + 1)
     out = np.zeros((len(edges) - 1, lmax + 1))
     for b, (e0, e1) in enumerate(zip(edges[:-1], edges[1:])):
@@ -90,7 +101,16 @@ def foreground_template(nside=NSIDE):
 
 def gaussian_map(cl, nside, rng):
     """Gaussian map of spectrum cl, drawn with rng. Same algorithm as hp.synfast (a_lm real for m = 0,
-    complex for m > 0), which would draw from numpy's global generator, outside the seed of the simulation."""
+    complex for m > 0), which would draw from numpy's global generator, outside the seed of the simulation.
+
+    Args:
+        cl (np.ndarray): angular power spectrum for ell = 0..lmax.
+        nside (int): HEALPix resolution of the map.
+        rng (np.random.Generator): random generator of the simulation.
+
+    Returns:
+        np.ndarray: the map, shape (npix,).
+    """
     lmax = len(cl) - 1
     ell, m = hp.Alm.getlm(lmax)
     alm = (rng.standard_normal(ell.size) + 1j * rng.standard_normal(ell.size)) * np.sqrt(cl[ell] / 2)
@@ -100,7 +120,18 @@ def gaussian_map(cl, nside, rng):
 
 def foreground_map(rng, nside=NSIDE, kind="standard", rel_amp=0.3):
     """Foreground of one realisation: template x max(0, 1 + 0.3 g), g with an ell^-3 spectrum and unit
-    variance, drawn with rng."""
+    variance, drawn with rng.
+
+    Args:
+        rng (np.random.Generator): random generator of the simulation.
+        nside (int): HEALPix resolution.
+        kind (str): "standard"; "bubble" (two lobes added above and below the galactic centre);
+            "flat" (uniform map of ones, nothing drawn).
+        rel_amp (float): relative amplitude of the random part (the 0.3 above).
+
+    Returns:
+        np.ndarray: the foreground map, shape (npix,).
+    """
     if kind == "flat":
         return np.ones(hp.nside2npix(nside))
     ell = np.arange(3 * nside)
@@ -119,8 +150,19 @@ def foreground_map(rng, nside=NSIDE, kind="standard", rel_amp=0.3):
 def observe(flux, mean_flux, theta, rng, fg_kind="standard", beams=None, exposure=None, nside=NSIDE):
     """Photon counts of the NB bands.
 
-    flux, mean_flux: extragalactic flux map and its expected mean (sky.GlassSky).
-    fg_kind: "standard", "bubble", "bright_ps" or "flat". Returns (counts (NB, npix), mean photons per pixel)."""
+    Args:
+        flux (np.ndarray): extragalactic flux map (sky.GlassSky.simulate), shape (npix,).
+        mean_flux (float): its expected mean (sky.GlassSky.mean_flux).
+        theta (array-like): the 6 parameters; only A_fg (theta[5]) is used here.
+        rng (np.random.Generator): random generator of the simulation (foreground and photons).
+        fg_kind (str): "standard", "bubble", "bright_ps" or "flat".
+        beams (np.ndarray or None): B_ell of the bands, shape (NB, lmax + 1); None: band_beams(3 nside - 1).
+        exposure (np.ndarray or None): relative exposure, shape (npix,); None: exposure_map(nside).
+        nside (int): HEALPix resolution.
+
+    Returns:
+        tuple: (counts, nbar): photon counts (NB, npix) and mean photons per pixel of each band (NB,).
+    """
     beams = band_beams(3 * nside - 1) if beams is None else beams
     exposure = exposure_map(nside) if exposure is None else exposure
     afg_b = band_fg_amplitudes(float(theta[5]))
