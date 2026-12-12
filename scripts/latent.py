@@ -32,6 +32,7 @@ from gammasbi.summaries import AUX_NAMES                                   # noq
 
 
 def main(data="data", res="results", seed=0):
+    """Probes and misspecification test of the trained variants: latent.json and latent_misspec.png."""
     os.makedirs(f"{res}/figs", exist_ok=True)
     torch.manual_seed(seed)                       # reproducible posterior samples (bias)
     train, test = np.load(f"{data}/train.npz"), np.load(f"{data}/test.npz")

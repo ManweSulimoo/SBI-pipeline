@@ -14,12 +14,22 @@ C_KMS = 299792.458                     # speed of light [km/s]
 
 
 def make_cosmo(om, s8, transfer="eisenstein_hu"):
-    """Flat LCDM cosmology for (Omega_m, sigma_8)."""
+    """Flat LCDM cosmology for (Omega_m, sigma_8); h, n_s and Omega_b are fixed in config.py.
+
+    Args:
+        om (float): Omega_m, total matter density (baryons included).
+        s8 (float): sigma_8.
+        transfer (str): CCL transfer function, "eisenstein_hu" or "boltzmann_camb" (exact, needs CAMB).
+
+    Returns:
+        pyccl.Cosmology: the cosmology, with a linear matter power spectrum.
+    """
     return ccl.Cosmology(Omega_c=om - OMEGA_B, Omega_b=OMEGA_B, h=H, n_s=N_S, sigma8=s8,
                          transfer_function=transfer, matter_power_spectrum="linear")
 
 
 def scale_factor(z):
+    """Scale factor a = 1 / (1 + z), float or array like z."""
     return 1.0 / (1.0 + np.asarray(z, dtype=float))
 
 

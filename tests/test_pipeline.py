@@ -28,21 +28,25 @@ from gammasbi.theory import gamma_kernel, theory_cls                   # noqa: E
 
 @pytest.fixture(scope="module")
 def cosmo():
+    """Cosmology of the fiducial point, shared by the tests of the module."""
     return make_cosmo(THETA_FID[0], THETA_FID[1])
 
 
 @pytest.fixture(scope="module")
 def sky(cosmo):
+    """GlassSky of the fiducial point, with N_RESOLVED resolved sources."""
     return GlassSky(THETA_FID, cosmo=cosmo, n_resolved=N_RESOLVED)
 
 
 def test_instrument():
+    """Band fractions sum to 1; B_ell = 1 at ell = 0, and the PSF narrows with energy."""
     assert np.isclose(band_fraction(2.3).sum(), 1.0)
     b = band_beams()
     assert b.shape[0] == NB and np.allclose(b[:, 0], 1.0) and np.all(np.diff(b[:, 200]) > 0)   # narrower PSF at high energy
 
 
 def test_theory(cosmo, sky):
+    """theory_cls gives 21 finite spectra with positive auto-spectra, and 0.9 < r < 1."""
     th, info = theory_cls(THETA_FID, flux_cut=sky.flux_cut, cosmo=cosmo)
     assert len(th) == NB * (NB + 1) // 2 + NB * 2 + 3
     assert all(np.all(np.isfinite(c)) for c in th.values())
@@ -52,12 +56,14 @@ def test_theory(cosmo, sky):
 
 @pytest.mark.parametrize("cut", [False, True])
 def test_poisson_grid(cosmo, sky, cut):
+    """Poisson term realised by the sub-shells = continuous calculation (to 2 %), with and without flux cut."""
     fc = sky.flux_cut if cut else None
     p_cont = gamma_kernel(cosmo, THETA_FID[2], THETA_FID[3], flux_cut=fc)[3]
     assert abs(realised_poisson(sky.contents, sky.nside, fc) / p_cont - 1) < 0.02
 
 
 def test_sky_vs_discrete_theory(sky):
+    """Spectra of 4 simulated skies = discrete_theory (to 5 % over 20 <= ell < 250)."""
     th = sky.discrete_theory()
     acc = {}
     for seed in range(4):
@@ -74,6 +80,7 @@ def test_sky_vs_discrete_theory(sky):
 
 
 def test_discrete_vs_continuous(cosmo, sky):
+    """Galaxy spectra on the shells (shot noise removed) = continuous theory_cls (to 3 %)."""
     th, _ = theory_cls(THETA_FID, flux_cut=sky.flux_cut, cosmo=cosmo)
     d = sky.discrete_theory()
     for k in ["G1G1", "G2G2"]:
@@ -82,6 +89,7 @@ def test_discrete_vs_continuous(cosmo, sky):
 
 
 def test_forward():
+    """Forward gives summaries of the right shapes, all finite."""
     from gammasbi.summaries import Forward
     out = Forward()(THETA_FID, seed=0)
     assert out["cl"].shape == (21, 16) and out["pdf"].shape == (4, 6) and out["aux"].shape == (3,)

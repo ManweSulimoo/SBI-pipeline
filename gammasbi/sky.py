@@ -80,7 +80,21 @@ def tracer_cls(cls_m, b_gamma, b_gal):
 # ---------------------------------------------------------------- contents of the sub-shells
 def subshell_contents(cosmo, z_flux, lmmin, alpha, nside=NSIDE, model="tinker"):
     """Per sub-shell: mean emitting halos per pixel and per mass, bias, flux, and fraction of the
-    galaxies of each bin that lie in it."""
+    galaxies of each bin that lie in it.
+
+    Args:
+        cosmo (pyccl.Cosmology): cosmology.
+        z_flux (np.ndarray): redshift edges of the flux sub-shells.
+        lmmin (float): log10 of M_min [Msun/h], the lightest emitting halo.
+        alpha (float): slope of the luminosity-mass relation L = (M / M_min)^alpha.
+        nside (int): HEALPix resolution.
+        model (str): halo mass function and bias, "tinker" or "sheth99".
+
+    Returns:
+        list: one dict per sub-shell: "zc" (central redshift); "nbar" (mean number of halos per pixel),
+        "bias" and "flux" (code units), arrays over the emitting masses of LOG10M; "gal_frac" (fraction of
+        each galaxy bin, (N_GAL_BINS,)).
+    """
     pix = hp.nside2pixarea(nside)
     emit = LOG10M >= lmmin
     dlog = LOG10M[1] - LOG10M[0]
@@ -98,7 +112,16 @@ def subshell_contents(cosmo, z_flux, lmmin, alpha, nside=NSIDE, model="tinker"):
 
 
 def realised_poisson(contents, nside=NSIDE, flux_cut=None):
-    """Poisson term of the sources realised by the sub-shells [sr] (F <= flux_cut if given)."""
+    """Poisson term of the sources realised by the sub-shells [sr] (F <= flux_cut if given).
+
+    Args:
+        contents (list): contents of the sub-shells (subshell_contents).
+        nside (int): HEALPix resolution.
+        flux_cut (float or None): only the sources with F <= flux_cut count; None: all of them.
+
+    Returns:
+        float: the Poisson term [sr], flat in ell.
+    """
     keep = (lambda c: c["flux"] <= flux_cut) if flux_cut is not None else (lambda c: slice(None))
     s1 = sum((c["nbar"] * c["flux"])[keep(c)].sum() for c in contents)
     s2 = sum((c["nbar"] * c["flux"] ** 2)[keep(c)].sum() for c in contents)
@@ -118,9 +141,34 @@ def resolved_flux_cut(contents, n_resolved, nside=NSIDE):
 # ---------------------------------------------------------------- simulation
 class GlassSky:
     """Prepares what depends only on theta (grids, GLASS spectra, contents of the shells),
-    then simulates as many realisations as wanted (GlassSky(theta).simulate(seed))."""
+    then simulates as many realisations as wanted (GlassSky(theta).simulate(seed)).
+
+    Attributes:
+        theta (np.ndarray): the parameters, shape (6,).
+        cosmo (pyccl.Cosmology): cosmology.
+        z_matter (np.ndarray): redshift edges of the matter shells.
+        z_flux (np.ndarray): redshift edges of the flux sub-shells.
+        cls_m (list): matter C_ell of each shell, pixel window included.
+        contents (list): contents of the sub-shells (subshell_contents).
+        b_gamma (np.ndarray): flux-weighted bias of the emitting halos in each matter shell.
+        mean_flux (float): mean extragalactic flux per pixel (code units).
+        flux_cut (float or None): flux above which a source is resolved (and masked); None without n_resolved.
+        ngal (float): mean number of galaxies per pixel in each bin.
+    """
 
     def __init__(self, theta, nside=NSIDE, lmax=LMAX, model="tinker", n_resolved=None, cosmo=None):
+        """Computes the grids, the GLASS spectra and the contents of the sub-shells.
+
+        Args:
+            theta (array-like): the 6 parameters, in the order of PARAM_NAMES (A_fg, used by the
+                instrument, is ignored here).
+            nside (int): HEALPix resolution.
+            lmax (int): largest multipole of the GLASS spectra.
+            model (str): halo mass function and bias, "tinker" or "sheth99".
+            n_resolved (int or None): mean number of resolved sources over the sky, which sets flux_cut;
+                None: no resolved source.
+            cosmo (pyccl.Cosmology or None): cosmology; None: made from theta.
+        """
         om, s8, lmmin, alpha, bg, _ = [float(t) for t in theta]
         self.theta, self.nside, self.lmax, self.bg = np.asarray(theta, float), nside, lmax, bg
         self.cosmo = make_cosmo(om, s8) if cosmo is None else cosmo
@@ -160,7 +208,16 @@ class GlassSky:
             Poisson, in two steps, the number of rare halos per pixel ~ Poisson(sum_c n_c (1 + delta)),
             then the category (mass, sub-shell) of each one, with probability proportional to n_c;
           * abundant and faint: Gaussian limit of their sum, same mean sum n F (1 + delta)
-            and same variance sum n F^2 (1 + delta) in each pixel."""
+            and same variance sum n F^2 (1 + delta) in each pixel.
+
+        Args:
+            seed (int or None): seed of the random generator (np.random.default_rng).
+
+        Returns:
+            dict: "flux" (extragalactic flux of each pixel, (npix,), code units), "gal_counts" (galaxy
+            counts, (N_GAL_BINS, npix)) and "bright_pix" (pixel of each resolved source, repeats allowed;
+            empty without flux_cut).
+        """
         rng = np.random.default_rng(seed)
         npix = hp.nside2npix(self.nside)
         flux, gal, bright = np.zeros(npix), np.zeros((N_GAL_BINS, npix)), []
@@ -183,7 +240,12 @@ class GlassSky:
     def discrete_theory(self):
         """Spectra that simulate() must give back exactly on average, before the instrument:
         delta_eg = flux / mean_flux - 1 (all sources) and delta of the galaxies, noises included.
-        C^XY = sum_k W_X,k W_Y,k C_k (+ Poisson of the sources, + shot noise of the galaxies)."""
+        C^XY = sum_k W_X,k W_Y,k C_k (+ Poisson of the sources, + shot noise of the galaxies).
+
+        Returns:
+            dict: "egeg", "egG1", "egG2", "G1G1", "G1G2", "G2G2": C_ell for ell = 0..lmax, arrays
+            (lmax + 1,), with C_0 = C_1 = 0.
+        """
         nk = len(self.shells)
         w = np.zeros((1 + N_GAL_BINS, nk))
         for c, k in zip(self.contents, self.parent):

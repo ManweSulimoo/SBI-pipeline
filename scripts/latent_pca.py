@@ -35,6 +35,7 @@ COLOR_BY = [("log10_poisson_unres", "log₁₀ unresolved Poisson"), ("b_gamma_e
 
 
 def main():
+    """Command line: PCA of the latent space of one variant, figure and correlations in the terminal."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", default="joint_cl_pdf", choices=list(NAMES))
     ap.add_argument("--data", default="data")

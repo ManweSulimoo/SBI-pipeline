@@ -19,7 +19,18 @@ _MODELS = {
 
 def mass_function_and_bias(cosmo, log10m, z, model="tinker"):
     """dn/dlog10M [(Mpc/h)^-3] and bias b(M) of the halos of mass 10**log10m [Msun/h] at redshift z.
-    CCL works in Msun and Mpc^-3: M_CCL = M / h and dn/dlog10M = (dn/dlog10M)_CCL / h^3."""
+
+    CCL works in Msun and Mpc^-3: M_CCL = M / h and dn/dlog10M = (dn/dlog10M)_CCL / h^3.
+
+    Args:
+        cosmo (pyccl.Cosmology): cosmology.
+        log10m (float or np.ndarray): log10 of the halo masses [Msun/h].
+        z (float): redshift.
+        model (str): "tinker" (Tinker 2008/2010, 200m masses) or "sheth99" (Sheth & Tormen 1999, FoF masses).
+
+    Returns:
+        tuple: (dn/dlog10M [(Mpc/h)^-3], b), two arrays of the shape of log10m.
+    """
     mf_cls, bias_cls, mass_def = _MODELS[model]
     m = 10 ** np.asarray(log10m, dtype=float) / H
     a = float(scale_factor(z))
