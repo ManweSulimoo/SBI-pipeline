@@ -18,14 +18,12 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB
 
 import argparse                       # noqa: E402
 import glob                           # noqa: E402
-import sys                            # noqa: E402
 import time                           # noqa: E402
 import warnings                       # noqa: E402
 from multiprocessing import Pool      # noqa: E402
 
 import numpy as np                    # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from gammasbi.config import PRIOR_HIGH, PRIOR_LOW, THETA_FID   # noqa: E402
 
 _FWD = None
