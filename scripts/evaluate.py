@@ -1,7 +1,8 @@
 """
 evaluate.py -- Precision and calibration of the posteriors, comparison of the variants.
 
-    python scripts/evaluate.py          # -> results/metrics.json, results/figs/{corner_fid,calibration}.png
+    python scripts/evaluate.py          # -> results/metrics.json, results/figs/{corner_fid,calibration}.png,
+                                        #    results/evaluate.log (the log, also shown on the console)
 
 On the test simulations (never seen during training):
   * bound on the mutual information I(theta ; x) >= H(theta) + E[log q(theta | x)] (Barber-Agakov), in nats;
@@ -11,6 +12,7 @@ On the test simulations (never seen during training):
   * contours on a simulated observation at the fiducial point.
 """
 import json
+import logging
 import os
 import warnings
 
@@ -26,7 +28,9 @@ from sbi.diagnostics import check_tarp, run_tarp    # noqa: E402
 
 from gammasbi.config import PARAM_NAMES, PRIOR_HIGH, PRIOR_LOW, THETA_FID     # noqa: E402
 from gammasbi.inference import NAMES, VARIANTS, load_posterior, log_q, select_x   # noqa: E402
+from gammasbi.logging_utils import setup_logging                                   # noqa: E402
 
+log = logging.getLogger("evaluate")
 N_EVAL, N_SAMP = 300, 1000
 LABELS = [r"$\Omega_m$", r"$\sigma_8$", r"$\log_{10}M_{\min}$", r"$\alpha$", r"$b_g$", r"$A_{\rm fg}$"]
 COLORS = {"fermi_cl": "#9aa0a6", "fermi_cl_pdf": "#5f6368", "joint_cl": "#e8710a", "joint_cl_pdf": "#1a73e8"}
@@ -75,6 +79,7 @@ def corner(samples, path, truth=THETA_FID):
 def main(data="data", res="results", seed=0):
     """Evaluates the trained variants on the test simulations: metrics.json, fid_samples.npz and the figures."""
     os.makedirs(f"{res}/figs", exist_ok=True)
+    setup_logging(log.name, f"{res}/evaluate.log")
     torch.set_num_threads(os.cpu_count())
     torch.manual_seed(seed)                     # reproducible posterior samples (coverage, TARP, contours)
     test, fid = np.load(f"{data}/test.npz"), np.load(f"{data}/fid.npz")
@@ -108,12 +113,12 @@ def main(data="data", res="results", seed=0):
             tarp_ecp=np.asarray(ecp).tolist(), tarp_alpha=np.asarray(alpha).tolist())
         fid_samples[v] = post.sample((20000,), x=select_x(fid, v)[0], show_progress_bars=False).numpy()
         m = metrics[v]
-        print(f"{v:13s} I >= {m['mi_lower_nats']:.2f} ± {m['mi_err']:.2f} nats | contraction "
-              f"{np.round(list(m['contraction'].values()), 2)} | cov68 {np.round(list(m['cov68'].values()), 2)} "
-              f"| TARP p = {m['tarp_ks_p']:.2f}", flush=True)
+        log.info("%-13s I >= %.2f ± %.2f nats | contraction %s | cov68 %s | TARP p = %.2f", v, m["mi_lower_nats"],
+                 m["mi_err"], np.round(list(m["contraction"].values()), 2), np.round(list(m["cov68"].values()), 2),
+                 m["tarp_ks_p"])
     metrics["paired_gain_nats"] = {f"{a} - {b}": [float((lq[a] - lq[b]).mean()), float((lq[a] - lq[b]).std() / np.sqrt(len(lq[a])))]
                                    for a, b in PAIRS if a in lq and b in lq}
-    print("paired gains (nats):", {k: np.round(val, 2).tolist() for k, val in metrics["paired_gain_nats"].items()})
+    log.info("paired gains (nats): %s", {k: np.round(val, 2).tolist() for k, val in metrics["paired_gain_nats"].items()})
     json.dump(metrics, open(f"{res}/metrics.json", "w"), indent=1)
     np.savez(f"{res}/fid_samples.npz", **fid_samples)
 

@@ -1,7 +1,8 @@
 """
 latent.py -- What do the 16 learned numbers contain? And do they detect an out-of-model observation?
 
-    python scripts/latent.py        # -> results/latent.json, results/figs/latent_misspec.png
+    python scripts/latent.py        # -> results/latent.json, results/figs/latent_misspec.png,
+                                    #    results/latent.log (the log, also shown on the console)
 
 1. Linear probes: predict, by linear regression on the latent space, theta and quantities that the
    network has never seen (effective gamma bias, unresolved Poisson term, resolved fraction).
@@ -11,6 +12,7 @@ latent.py -- What do the 16 learned numbers contain? And do they detect an out-o
    and bias of the posterior on these observations, in standard deviations.
 """
 import json
+import logging
 import os
 import warnings
 
@@ -26,12 +28,16 @@ from sklearn.preprocessing import StandardScaler      # noqa: E402
 warnings.filterwarnings("ignore")
 from gammasbi.config import PARAM_NAMES, THETA_FID                         # noqa: E402
 from gammasbi.inference import NAMES, VARIANTS, embedder, load_posterior, select_x   # noqa: E402
+from gammasbi.logging_utils import setup_logging                           # noqa: E402
 from gammasbi.summaries import AUX_NAMES                                   # noqa: E402
+
+log = logging.getLogger("latent")
 
 
 def main(data="data", res="results", seed=0):
     """Probes and misspecification test of the trained variants: latent.json and latent_misspec.png."""
     os.makedirs(f"{res}/figs", exist_ok=True)
+    setup_logging(log.name, f"{res}/latent.log")
     torch.manual_seed(seed)                       # reproducible posterior samples (bias)
     train, test = np.load(f"{data}/train.npz"), np.load(f"{data}/test.npz")
     obs = {k: np.load(f"{data}/{f}.npz") for k, f in
@@ -51,7 +57,7 @@ def main(data="data", res="results", seed=0):
             m = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-3, 3, 13))).fit(t[:n_fit], targets[:n_fit, k])
             r2.append(float(m.score(t[n_fit:], targets[n_fit:, k])))
         out["probe_r2"][v] = dict(zip(tnames, r2))
-        print(f"probes  {v:13s}", {k: round(x, 2) for k, x in zip(tnames, r2)}, flush=True)
+        log.info("probes  %-13s %s", v, {k: round(x, 2) for k, x in zip(tnames, r2)})
 
         ref = f(select_x(train, v))
         mu, ci = ref.mean(0), np.linalg.pinv(np.cov(ref, rowvar=False))
@@ -68,7 +74,7 @@ def main(data="data", res="results", seed=0):
                 pulls.append((s.mean(0) - THETA_FID) / s.std(0))
             r[f"bias_{case}"] = dict(zip(PARAM_NAMES, np.mean(pulls, 0).tolist()))
         out["misspec"][v] = r
-        print(f"alarms  {v:13s}", {k: round(x, 2) for k, x in r.items() if k.startswith("alarm")}, flush=True)
+        log.info("alarms  %-13s %s", v, {k: round(x, 2) for k, x in r.items() if k.startswith("alarm")})
     json.dump(out, open(f"{res}/latent.json", "w"), indent=1)
 
     fig, axes = plt.subplots(1, len(variants), figsize=(4.5 * len(variants), 3.5), squeeze=False)
