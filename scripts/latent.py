@@ -12,7 +12,6 @@ latent.py -- What do the 16 learned numbers contain? And do they detect an out-o
 """
 import json
 import os
-import sys
 import warnings
 
 import matplotlib
@@ -25,7 +24,6 @@ from sklearn.pipeline import make_pipeline            # noqa: E402
 from sklearn.preprocessing import StandardScaler      # noqa: E402
 
 warnings.filterwarnings("ignore")
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from gammasbi.config import PARAM_NAMES, THETA_FID                         # noqa: E402
 from gammasbi.inference import NAMES, VARIANTS, embedder, load_posterior, select_x   # noqa: E402
 from gammasbi.summaries import AUX_NAMES                                   # noqa: E402

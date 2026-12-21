@@ -7,13 +7,11 @@ On CPU by default: for an MLP of this size, the GPU (MPS) brings no speed-up and
 """
 import argparse
 import os
-import sys
 
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from gammasbi.inference import VARIANTS, train   # noqa: E402
+from gammasbi.inference import VARIANTS, train
 
 
 def main():

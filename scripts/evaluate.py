@@ -12,7 +12,6 @@ On the test simulations (never seen during training):
 """
 import json
 import os
-import sys
 import warnings
 
 import matplotlib
@@ -25,7 +24,6 @@ from scipy.ndimage import gaussian_filter           # noqa: E402
 warnings.filterwarnings("ignore")
 from sbi.diagnostics import check_tarp, run_tarp    # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from gammasbi.config import PARAM_NAMES, PRIOR_HIGH, PRIOR_LOW, THETA_FID     # noqa: E402
 from gammasbi.inference import NAMES, VARIANTS, load_posterior, log_q, select_x   # noqa: E402
 

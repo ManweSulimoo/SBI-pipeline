@@ -8,15 +8,12 @@ claims, by comparing it with an independent prediction:
     theory on the shells = continuous mu(theta) for the galaxies (to 3 %);
   * full simulator: summaries of the right shape, finite, and reproducible (same seed, same summaries).
 """
-import os
-import sys
 import warnings
 
 import healpy as hp
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 warnings.filterwarnings("ignore")
 
 from gammasbi.config import GALAXIES_PER_SR, N_RESOLVED, THETA_FID     # noqa: E402
