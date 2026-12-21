@@ -10,6 +10,7 @@ generate.py -- The SBI simulations, in parallel, in resumable chunks.
 Each chunk of --chunk simulations is written to <out>_parts/ as soon as it is finished: rerunning the
 same command resumes where the computation stopped. At the end, everything is gathered in <out>.npz.
 One process per core, each single-threaded (OMP_NUM_THREADS=1 before any import).
+The log goes to the console and to <out>.log.
 """
 import os
 
@@ -18,6 +19,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB
 
 import argparse                       # noqa: E402
 import glob                           # noqa: E402
+import logging                        # noqa: E402
 import time                           # noqa: E402
 import warnings                       # noqa: E402
 from multiprocessing import Pool      # noqa: E402
@@ -25,14 +27,17 @@ from multiprocessing import Pool      # noqa: E402
 import numpy as np                    # noqa: E402
 
 from gammasbi.config import PRIOR_HIGH, PRIOR_LOW, THETA_FID   # noqa: E402
+from gammasbi.logging_utils import setup_logging              # noqa: E402
 
+log = logging.getLogger("generate")
 _FWD = None
 
 
 def _init():
-    """Builds the Forward of each worker process (initializer of the Pool)."""
+    """Builds the Forward of each worker process (initializer of the Pool), and its console log."""
     global _FWD
     warnings.filterwarnings("ignore")
+    setup_logging(log.name)                 # a worker is a new interpreter: its log must be set up again
     from gammasbi.summaries import Forward
     _FWD = Forward()
 
@@ -43,7 +48,7 @@ def _one(args):
     try:
         return theta, seed, _FWD(theta, seed, fg)
     except Exception as e:                       # a failed simulation must not stop everything
-        print(f"failed theta={np.round(theta, 3)} seed={seed}: {e}", flush=True)
+        log.warning("failed theta=%s seed=%d: %s", np.round(theta, 3), seed, e)
         return theta, seed, None
 
 
@@ -53,7 +58,7 @@ def merge(out):
     merged = {k: np.concatenate([x[k] for x in d]) for k in ["theta", "cl", "pdf", "aux", "seed"]}
     merged["ell"] = d[0]["ell"]
     np.savez(f"{out}.npz", **merged)
-    print(f"{out}.npz: {len(merged['theta'])} simulations")
+    log.info("%s.npz: %d simulations", out, len(merged["theta"]))
 
 
 def main():
@@ -67,6 +72,7 @@ def main():
     ap.add_argument("--fixed", action="store_true", help="fiducial theta for all the simulations")
     ap.add_argument("--fg", default="standard", choices=["standard", "bubble", "bright_ps", "flat"])
     a = ap.parse_args()
+    setup_logging(log.name, f"{a.out}.log")
 
     rng = np.random.default_rng(a.seed)
     thetas = (np.tile(THETA_FID, (a.n, 1)) if a.fixed
@@ -81,13 +87,15 @@ def main():
                 continue
             jobs = [(thetas[i], int(seeds[i]), a.fg) for i in range(c0, min(c0 + a.chunk, a.n))]
             res = [r for r in pool.imap(_one, jobs) if r[2] is not None]
+            if len(res) < len(jobs):
+                log.warning("%d of the %d simulations of this chunk failed", len(jobs) - len(res), len(jobs))
             np.savez(path, theta=np.array([r[0] for r in res]), seed=np.array([r[1] for r in res]),
                      cl=np.array([r[2]["cl"] for r in res]), pdf=np.array([r[2]["pdf"] for r in res]),
                      aux=np.array([r[2]["aux"] for r in res]), ell=res[0][2]["ell"])
             done += len(jobs)
             el = time.time() - t0
-            print(f"{min(c0 + a.chunk, a.n)}/{a.n}  ({el / 60:.1f} min, "
-                  f"~{el / done * (a.n - c0 - len(jobs)) / 60:.0f} min left)", flush=True)
+            log.info("%d/%d  (%.1f min, ~%.0f min left)", min(c0 + a.chunk, a.n), a.n, el / 60,
+                     el / done * (a.n - c0 - len(jobs)) / 60)
     merge(a.out)
 
 

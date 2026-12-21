@@ -4,8 +4,8 @@ latent_pca.py -- Seeing the latent space: PCA of the 16 learned numbers, coloure
     python scripts/latent_pca.py                      # joint_cl_pdf variant
     python scripts/latent_pca.py --variant fermi_cl   # another variant
 
-Outputs: results/figs/latent_pca_<variant>.png and, in the terminal, the variance explained by
-each component and its correlation with theta and with the hidden quantities.
+Outputs: results/figs/latent_pca_<variant>.png and, in the log (console and results/latent_pca.log), the
+variance explained by each component and its correlation with theta and with the hidden quantities.
 
 How to read it: each point is a test simulation, placed by its first two principal
 components. A colour that varies smoothly along an axis = the latent space encodes this
@@ -13,6 +13,7 @@ quantity in this direction. The crosses are the observations at the fiducial poi
 bubble, bright_ps): if they overlap, the misspecification is invisible in this plane.
 """
 import argparse
+import logging
 import os
 import warnings
 
@@ -26,8 +27,10 @@ from sklearn.preprocessing import StandardScaler    # noqa: E402
 warnings.filterwarnings("ignore")
 from gammasbi.config import PARAM_NAMES                                   # noqa: E402
 from gammasbi.inference import NAMES, embedder, load_posterior, select_x  # noqa: E402
+from gammasbi.logging_utils import setup_logging                          # noqa: E402
 from gammasbi.summaries import AUX_NAMES                                  # noqa: E402
 
+log = logging.getLogger("latent_pca")
 COLOR_BY = [("log10_poisson_unres", "log₁₀ unresolved Poisson"), ("b_gamma_eff", "effective b_γ"),
             ("resolved_fraction", "resolved fraction"), ("A_fg", "A_fg"), ("Omega_m", "Ω_m"), ("b_g", "b_g")]
 
@@ -39,6 +42,7 @@ def main():
     ap.add_argument("--data", default="data")
     ap.add_argument("--res", default="results")
     a = ap.parse_args()
+    setup_logging(log.name, f"{a.res}/latent_pca.log")
 
     post = load_posterior(f"{a.res}/posterior_{a.variant}.pt")
     f = embedder(post)
@@ -56,10 +60,10 @@ def main():
             obs[case] = pca.transform(scaler.transform(f(select_x(np.load(f"{a.data}/{name}.npz"), a.variant))))
 
     ev = pca.explained_variance_ratio_
-    print("explained variance: " + "  ".join(f"PC{i + 1} {v:.0%}" for i, v in enumerate(ev[:6])))
-    print(f"\n{'correlation':20s}" + "".join(f"{f'PC{i + 1}':>8s}" for i in range(4)))
-    for k, v in targets.items():
-        print(f"{k:20s}" + "".join(f"{np.corrcoef(z[:, i], v)[0, 1]:8.2f}" for i in range(4)))
+    log.info("explained variance: %s", "  ".join(f"PC{i + 1} {v:.0%}" for i, v in enumerate(ev[:6])))
+    table = [f"{'correlation':20s}" + "".join(f"{f'PC{i + 1}':>8s}" for i in range(4))]
+    table += [f"{k:20s}" + "".join(f"{np.corrcoef(z[:, i], v)[0, 1]:8.2f}" for i in range(4)) for k, v in targets.items()]
+    log.info("correlation of the principal components with theta and the hidden quantities:\n%s", "\n".join(table))
 
     fig, axes = plt.subplots(2, 4, figsize=(18, 8.5))
     axes = axes.ravel()
@@ -81,7 +85,7 @@ def main():
     os.makedirs(f"{a.res}/figs", exist_ok=True)
     path = f"{a.res}/figs/latent_pca_{a.variant}.png"
     fig.savefig(path, dpi=130)
-    print(f"\nfigure: {path}")
+    log.info("figure: %s", path)
 
 
 if __name__ == "__main__":

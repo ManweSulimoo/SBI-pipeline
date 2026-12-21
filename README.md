@@ -31,6 +31,7 @@ gammasbi/              the library
   summaries.py         the full simulator theta -> summaries
   models.py            the compression network
   inference.py         NPE (sbi), variants, evaluation tools
+  logging_utils.py     the log of the scripts: console and a file next to their outputs
 scripts/
   generate.py          simulations in parallel, in resumable chunks
   train.py             training of the posteriors
@@ -66,6 +67,9 @@ python scripts/train.py --variant all
 python scripts/evaluate.py
 python scripts/latent.py
 ```
+
+Each script logs its progress (date, level and source of each message) to the console and to a file next
+to its outputs: `<out>.log` for `generate.py` (e.g. `data/train.log`), `results/<script>.log` for the others.
 
 Then open `notebooks/02_sbi.ipynb`.
 
